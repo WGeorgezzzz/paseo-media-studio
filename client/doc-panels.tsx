@@ -945,7 +945,7 @@ export function HtmlFilePanel({ file, workspaceId, theme, layout }: PluginFilePa
   const textState = useFileText(file);
   const urlState = useFileUrl(file);
   const [viewMode, setViewMode] = useState<"preview" | "source">("preview");
-  const [allowScripts, setAllowScripts] = useState(true);
+  const [allowScripts, setAllowScripts] = useState(false);
 
   const metaLine = `HTML · ${formatBytes(file.size)}`;
 
