@@ -10,6 +10,7 @@ import {
   useWorkspaceLayout,
 } from "@getpaseo/plugin/client";
 import {
+  copyText,
   DocumentFrame,
   Icon,
   Loading,
@@ -27,6 +28,7 @@ import {
   type MediaItem,
   type MediaKind,
   readMediaThumbRpc,
+  revealInFolderRpc,
 } from "../shared/media";
 import { messages } from "./i18n";
 import { parse3DModel } from "./mesh-parsers";
@@ -197,11 +199,59 @@ export function ErrorBox({ message, theme }: { message: string; theme: PluginThe
   );
 }
 
+export function RevealFolderButton({
+  workspaceId,
+  targetPath,
+  theme,
+  compact,
+}: {
+  workspaceId: string;
+  targetPath?: string;
+  theme: PluginTheme;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation(messages);
+  const workspaceDir = useWorkspace(workspaceId, (w) => w.directory);
+  const reveal = useRpc(revealInFolderRpc);
+  const toast = useToast();
+
+  if (!workspaceDir) return null;
+
+  return (
+    <PillButton
+      label={t("common.openFolder")}
+      icon="FolderOpen"
+      theme={theme}
+      compact={compact}
+      onPress={() => {
+        void reveal({ workspaceDir, targetPath })
+          .then(async (res) => {
+            if (res.opened) {
+              toast.show(t("common.openedFolder", { path: res.path }), { variant: "success" });
+            } else {
+              await copyText(res.path).catch(() => {});
+              toast.show(
+                t("common.copiedFolderPath", {
+                  reason: res.message ?? "Headless host.",
+                  path: res.path,
+                }),
+                { variant: "info" },
+              );
+            }
+          })
+          .catch((err) => {
+            toast.error(err instanceof Error ? err.message : t("common.openFolderFailed"));
+          });
+      }}
+    />
+  );
+}
+
 // ---------------- 1. Video File Panel ----------------
 
 const VIDEO_RATES = [0.25, 0.5, 1, 1.5, 2] as const;
 
-export function VideoFilePanel({ file, theme, layout }: PluginFilePanelProps) {
+export function VideoFilePanel({ file, workspaceId, theme, layout }: PluginFilePanelProps) {
   const { t } = useTranslation(messages);
   const urlState = useFileUrl(file);
   const [rateIdx, setRateIdx] = useState(2);
@@ -272,6 +322,12 @@ export function VideoFilePanel({ file, theme, layout }: PluginFilePanelProps) {
             />
           </>
         ) : null}
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={file.path}
+          theme={theme}
+          compact={layout.compact}
+        />
         {urlState.status === "ready" ? (
           <PillButton
             label={t("common.download")}
@@ -326,7 +382,7 @@ export function VideoFilePanel({ file, theme, layout }: PluginFilePanelProps) {
 
 const AUDIO_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
 
-export function AudioFilePanel({ file, theme, layout }: PluginFilePanelProps) {
+export function AudioFilePanel({ file, workspaceId, theme, layout }: PluginFilePanelProps) {
   const { t } = useTranslation(messages);
   const urlState = useFileUrl(file);
   const [rateIdx, setRateIdx] = useState(1);
@@ -360,6 +416,12 @@ export function AudioFilePanel({ file, theme, layout }: PluginFilePanelProps) {
           icon="Repeat"
           active={loop}
           onPress={() => setLoop((v) => !v)}
+          theme={theme}
+          compact={layout.compact}
+        />
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={file.path}
           theme={theme}
           compact={layout.compact}
         />
@@ -434,7 +496,7 @@ export function AudioFilePanel({ file, theme, layout }: PluginFilePanelProps) {
 
 // ---------------- 3. PDF File Panel ----------------
 
-export function PdfFilePanel({ file, theme, layout }: PluginFilePanelProps) {
+export function PdfFilePanel({ file, workspaceId, theme, layout }: PluginFilePanelProps) {
   const { t } = useTranslation(messages);
   const urlState = useFileUrl(file);
 
@@ -447,6 +509,12 @@ export function PdfFilePanel({ file, theme, layout }: PluginFilePanelProps) {
         theme={theme}
         compact={layout.compact}
       >
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={file.path}
+          theme={theme}
+          compact={layout.compact}
+        />
         {urlState.status === "ready" ? (
           <>
             <PillButton
@@ -481,7 +549,7 @@ export function PdfFilePanel({ file, theme, layout }: PluginFilePanelProps) {
 
 // ---------------- 4. 3D Model / Point Cloud File Panel ----------------
 
-export function Model3DFilePanel({ file, theme, layout }: PluginFilePanelProps) {
+export function Model3DFilePanel({ file, workspaceId, theme, layout }: PluginFilePanelProps) {
   const { t } = useTranslation(messages);
   const bytesState = useFileBytes(file);
   const [mode, setMode] = useState<RenderMode3D>("solid");
@@ -576,6 +644,12 @@ export function Model3DFilePanel({ file, theme, layout }: PluginFilePanelProps) 
             />
           </>
         ) : null}
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={file.path}
+          theme={theme}
+          compact={layout.compact}
+        />
       </PanelHeader>
 
       <View style={{ flex: 1, minHeight: 0, padding: layout.compact ? 8 : 12 }}>
@@ -615,7 +689,7 @@ export function Model3DFilePanel({ file, theme, layout }: PluginFilePanelProps) 
 
 const ZOOM_STEPS: Array<number | "fit"> = ["fit", 0.5, 1, 1.5, 2];
 
-export function ExtraImageFilePanel({ file, theme, layout }: PluginFilePanelProps) {
+export function ExtraImageFilePanel({ file, workspaceId, theme, layout }: PluginFilePanelProps) {
   const { t } = useTranslation(messages);
   const urlState = useFileUrl(file);
   const [zoomIdx, setZoomIdx] = useState(0);
@@ -649,6 +723,12 @@ export function ExtraImageFilePanel({ file, theme, layout }: PluginFilePanelProp
             />
           </>
         ) : null}
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={file.path}
+          theme={theme}
+          compact={layout.compact}
+        />
         {urlState.status === "ready" ? (
           <PillButton
             label={t("common.download")}
@@ -899,6 +979,12 @@ export function MediaGalleryPanel({ workspaceId, theme, layout }: PluginWorkspac
         theme={theme}
         compact={layout.compact}
       >
+        <RevealFolderButton
+          workspaceId={workspaceId}
+          targetPath={debouncedSubDir || "."}
+          theme={theme}
+          compact={layout.compact}
+        />
         <PillButton
           label={
             sort === "newest"
@@ -1027,6 +1113,65 @@ export function MediaGalleryPanel({ workspaceId, theme, layout }: PluginWorkspac
             ) : null}
           </View>
         </View>
+
+        {(() => {
+          const normSub = subDir.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+          const segs = normSub ? normSub.split("/") : [];
+          const dirs = mediaQuery.data?.dirs ?? [];
+          if (segs.length === 0 && dirs.length === 0) return null;
+          return (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+                <PillButton
+                  label={t("common.rootFolder")}
+                  icon="Home"
+                  active={segs.length === 0}
+                  onPress={() => setSubDir("")}
+                  theme={theme}
+                  compact
+                />
+                {segs.map((seg, idx) => {
+                  const target = segs.slice(0, idx + 1).join("/");
+                  return (
+                    <View key={target} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>/</Text>
+                      <PillButton
+                        label={seg}
+                        active={idx === segs.length - 1}
+                        onPress={() => setSubDir(target)}
+                        theme={theme}
+                        compact
+                      />
+                    </View>
+                  );
+                })}
+                {segs.length > 0 ? (
+                  <PillButton
+                    label={t("common.parentFolder")}
+                    icon="CornerLeftUp"
+                    onPress={() => setSubDir(segs.slice(0, -1).join("/"))}
+                    theme={theme}
+                    compact
+                  />
+                ) : null}
+              </View>
+              {dirs.length > 0 ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {dirs.slice(0, 14).map((d) => (
+                    <PillButton
+                      key={d.relPath}
+                      label={d.name}
+                      icon="Folder"
+                      onPress={() => setSubDir(d.relPath)}
+                      theme={theme}
+                      compact
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          );
+        })()}
       </View>
 
       {!workspaceDir ? (
