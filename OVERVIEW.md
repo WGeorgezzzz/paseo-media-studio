@@ -10,7 +10,7 @@ No accounts, API keys, or external tools are required. Media Studio requires Pas
 
 ## Capabilities and limits
 
-- Video panel (`.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`, `.mkv`): playback speed from 0.25x to 2x, loop toggle, single-frame stepping, PNG frame capture, and download.
+- Video panel (`.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`, `.mkv`): HTTP Range streaming on local desktop/web hosts with pure-JS virtual MP4 faststart (`moov` relocation in memory for instant startup on non-faststart MP4s), optional cached 720p smooth preview toggle when `ffmpeg` is installed locally, playback speed from 0.25x to 2x, loop toggle, single-frame stepping, PNG frame capture, and download.
 - Audio panel (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`, `.aac`, `.opus`): playback speed, loop toggle, duration display, and download.
 - PDF panel (`.pdf`): renders through Paseo's `DocumentFrame` with external open and download actions.
 - Word panel (`.docx`): displays headings, paragraphs, bullet lists, tables, and embedded images with in-document text filtering.
@@ -24,7 +24,7 @@ No accounts, API keys, or external tools are required. Media Studio requires Pas
 
 ## Data access and limitations
 
-- The plugin only reads files inside the active workspace directory after verifying real paths against the workspace root. The Open Folder action launches the native OS file manager only when clicked by the user and only for verified workspace paths. The plugin itself never writes, modifies, or deletes files, sends no data to external servers, and downloads no software at runtime.
+- The plugin only reads files inside the active workspace directory after verifying real paths against the workspace root. For local desktop/web clients, video and audio playback starts a temporary `127.0.0.1`-only HTTP Range server on an OS-assigned ephemeral port with random per-file tokens (automatically closed when the plugin unloads) and falls back to Paseo's built-in file URL on remote clients. If `ffmpeg` is already installed on the host, the plugin can optionally invoke it (without a shell) to cache 360px JPEG video thumbnails and user-requested 720p previews in the OS temp directory. The Open Folder action launches the native OS file manager only when clicked by the user and only for verified workspace paths. The plugin never modifies or deletes workspace files, sends no data to external servers, and downloads no software at runtime.
 - In the HTML panel, scripts are disabled by default (`sandbox=""`). Turning on the Scripts toggle (`allow-scripts allow-forms allow-popups`, without `allow-same-origin`) allows the previewed HTML page itself to run scripts and load or send requests to external URLs referenced by that page.
 - Gallery image thumbnails inline files up to 1.5 MiB. XLSX sheets cap preview display at 800 rows per sheet (up to 20 sheets), DOCX caps at 600 blocks, and 3D previews downsample point clouds above 350,000 points or meshes above 400,000 triangles to maintain interactive frame rates.
 - External `.bin` buffer references in split `.gltf` files are not fetched; use self-contained `.glb` or embedded-buffer `.gltf` files.

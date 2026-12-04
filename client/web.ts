@@ -7,6 +7,7 @@ import type { ParsedMesh } from "./mesh-parsers";
 // Minimal DOM declarations so the plugin typechecks without the DOM lib.
 declare const window: {
   devicePixelRatio?: number;
+  location?: { hostname?: string; protocol?: string };
   open(url: string, target: string, features: string): unknown;
   requestAnimationFrame(cb: () => void): number;
   cancelAnimationFrame(id: number): void;
@@ -23,6 +24,18 @@ declare const ResizeObserver: {
 
 export function isWebPlatform(): boolean {
   return Platform.OS === "web";
+}
+
+export function isLocalBrowserHost(): boolean {
+  if (Platform.OS !== "web") return false;
+  try {
+    const proto = (window.location?.protocol ?? "").toLowerCase();
+    if (proto === "file:" || proto === "app:" || proto === "capacitor:") return true;
+    const host = (window.location?.hostname ?? "").toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
@@ -85,8 +98,11 @@ export interface WebVideoViewProps {
   theme: PluginTheme;
   playbackRate: number;
   loop: boolean;
+  initialSeek?: number;
+  loadingLabel?: string;
   onMeta?: (meta: { width: number; height: number; duration: number }) => void;
   onTimeUpdate?: (currentTime: number) => void;
+  onError?: () => void;
   controlRef?: {
     current: {
       stepFrame: (delta: number) => void;
@@ -102,11 +118,21 @@ export function WebVideoView({
   theme,
   playbackRate,
   loop,
+  initialSeek,
+  loadingLabel,
   onMeta,
   onTimeUpdate,
+  onError,
   controlRef,
 }: WebVideoViewProps) {
   const videoRef = useRef<any>(null);
+  const [buffering, setBuffering] = useState(true);
+  const appliedSeekRef = useRef(false);
+
+  useEffect(() => {
+    setBuffering(true);
+    appliedSeekRef.current = false;
+  }, [src]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || !videoRef.current) return;
@@ -202,17 +228,63 @@ export function WebVideoView({
         const el = e?.currentTarget;
         if (!el) return;
         el.playbackRate = playbackRate;
+        setBuffering(false);
+        if (
+          !appliedSeekRef.current &&
+          initialSeek &&
+          initialSeek > 0.2 &&
+          Number.isFinite(el.duration) &&
+          initialSeek < el.duration - 0.2
+        ) {
+          appliedSeekRef.current = true;
+          try {
+            el.currentTime = initialSeek;
+          } catch {
+            // ignore
+          }
+        }
         onMeta?.({
           width: el.videoWidth || 0,
           height: el.videoHeight || 0,
           duration: Number.isFinite(el.duration) ? el.duration : 0,
         });
       },
+      onLoadedData: () => setBuffering(false),
+      onCanPlay: () => setBuffering(false),
+      onPlaying: () => setBuffering(false),
+      onWaiting: () => setBuffering(true),
       onTimeUpdate: (e: any) => {
         const el = e?.currentTarget;
         if (el) onTimeUpdate?.(el.currentTime || 0);
       },
+      onError: () => {
+        setBuffering(false);
+        onError?.();
+      },
     }),
+    buffering && loadingLabel
+      ? createElement(
+          "div",
+          {
+            style: {
+              position: "absolute",
+              top: 12,
+              left: "50%",
+              transform: "translateX(-50%)",
+              padding: "6px 12px",
+              borderRadius: 999,
+              backgroundColor: "rgba(15, 18, 22, 0.82)",
+              color: "#eef2f7",
+              fontSize: 12,
+              fontWeight: 500,
+              border: "1px solid rgba(255,255,255,0.14)",
+              pointerEvents: "none",
+              whiteSpace: "nowrap",
+            },
+          },
+          loadingLabel,
+        )
+      : null,
   );
 }
 
@@ -225,6 +297,7 @@ export interface WebAudioViewProps {
   loop: boolean;
   onMeta?: (meta: { duration: number }) => void;
   onPlayStateChange?: (playing: boolean) => void;
+  onError?: () => void;
 }
 
 export function WebAudioView({
@@ -234,6 +307,7 @@ export function WebAudioView({
   loop,
   onMeta,
   onPlayStateChange,
+  onError,
 }: WebAudioViewProps) {
   const audioRef = useRef<any>(null);
 
@@ -280,6 +354,7 @@ export function WebAudioView({
       onPlay: () => onPlayStateChange?.(true),
       onPause: () => onPlayStateChange?.(false),
       onEnded: () => onPlayStateChange?.(false),
+      onError: () => onError?.(),
     }),
   );
 }
@@ -359,9 +434,10 @@ export interface WebGalleryThumbProps {
   src: string | null;
   alt: string;
   theme: PluginTheme;
+  isVideoPoster?: boolean;
 }
 
-export function WebGalleryThumb({ src, alt, theme }: WebGalleryThumbProps) {
+export function WebGalleryThumb({ src, alt, theme, isVideoPoster }: WebGalleryThumbProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -370,19 +446,55 @@ export function WebGalleryThumb({ src, alt, theme }: WebGalleryThumbProps) {
 
   if (Platform.OS !== "web" || !src || failed) return null;
 
-  return createElement("img", {
-    src,
-    alt,
-    loading: "lazy",
-    style: {
-      width: "100%",
-      height: "100%",
-      objectFit: "cover",
-      display: "block",
-      backgroundColor: theme.colors.surface2,
+  return createElement(
+    "div",
+    {
+      style: {
+        width: "100%",
+        height: "100%",
+        position: "relative",
+        overflow: "hidden",
+        backgroundColor: isVideoPoster ? "#0c0e11" : theme.colors.surface2,
+      },
     },
-    onError: () => setFailed(true),
-  });
+    createElement("img", {
+      src,
+      alt,
+      loading: "lazy",
+      decoding: "async",
+      style: {
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        display: "block",
+      },
+      onError: () => setFailed(true),
+    }),
+    isVideoPoster
+      ? createElement(
+          "div",
+          {
+            style: {
+              position: "absolute",
+              left: 8,
+              bottom: 8,
+              width: 24,
+              height: 24,
+              borderRadius: 999,
+              backgroundColor: "rgba(10, 12, 16, 0.72)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 10,
+              pointerEvents: "none",
+              border: "1px solid rgba(255,255,255,0.22)",
+            },
+          },
+          "▶",
+        )
+      : null,
+  );
 }
 
 // ---------------- Self-Contained WebGL 3D Viewer ----------------

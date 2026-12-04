@@ -1,7 +1,7 @@
 {
   "name": "paseo-media-studio",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Preview video, audio, PDF, Office documents, tables, HTML, and 3D models with a workspace media gallery.",
   "license": "MIT",
   "files": [
