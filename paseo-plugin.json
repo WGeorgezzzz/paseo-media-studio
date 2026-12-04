@@ -1,0 +1,21 @@
+{
+  "id": "media-studio",
+  "name": "Media Studio",
+  "description": "Preview video, audio, PDF, Office documents, tables, HTML, and 3D models with a workspace media gallery.",
+  "translations": {
+    "zh-CN": {
+      "name": "多媒体与文档预览",
+      "description": "在工作区中预览视频、音频、PDF、Office 文档、表格、HTML 与 3D 模型，并提供多媒体画廊。"
+    }
+  },
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/gallery.png",
+    "assets/model-3d.png",
+    "assets/table-preview.png",
+    "assets/video-preview.png"
+  ],
+  "requirements": {
+    "paseo": ">=0.19.0"
+  }
+}
